@@ -1,0 +1,7 @@
+version: 1
+bundleID: com.mtsproduction.motivador
+product: Motivador
+infoPath: xtool-config/Info.plist
+iconPath: Motivador/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
+resources:
+- Motivador/PrivacyInfo.xcprivacy
