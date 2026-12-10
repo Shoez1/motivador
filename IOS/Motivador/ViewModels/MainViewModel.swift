@@ -4,6 +4,7 @@ import Foundation
 @MainActor
 final class MainViewModel: ObservableObject {
     @Published private(set) var todayPhrases: [Phrase] = []
+    @Published private(set) var fallbackPhrase: Phrase?
     @Published private(set) var isLoading = true
     @Published private(set) var isSyncing = false
     @Published private(set) var statusMessage = ""
@@ -13,7 +14,7 @@ final class MainViewModel: ObservableObject {
     private var hasStarted = false
 
     var latestPhrase: Phrase? {
-        todayPhrases.max { $0.receivedAt < $1.receivedAt }
+        todayPhrases.max { $0.receivedAt < $1.receivedAt } ?? fallbackPhrase
     }
 
     var previousPhrases: [Phrase] {
@@ -72,6 +73,26 @@ final class MainViewModel: ObservableObject {
     private func reloadFromCache() {
         todayPhrases = PhraseStore.shared.today()
             .sorted { $0.receivedAt > $1.receivedAt }
+        updateFallbackPhrase()
+    }
+
+    private func updateFallbackPhrase() {
+        guard todayPhrases.isEmpty else {
+            fallbackPhrase = nil
+            return
+        }
+
+        let hour = BrasiliaTime.hour()
+        let periodo: String?
+        if hour >= 18 {
+            periodo = "tarde"
+        } else if hour >= 5 {
+            periodo = "manha"
+        } else {
+            periodo = nil
+        }
+
+        fallbackPhrase = periodo.map { FallbackPhrases.phrase(for: $0) }
     }
 
     private func statusMessage(for report: SyncReport) -> String {

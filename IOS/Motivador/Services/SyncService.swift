@@ -85,6 +85,55 @@ struct SyncReport {
     var cancelled = false
 }
 
+/// Frases originais usadas apenas quando o servidor não responde e não há cache
+/// do período. Não são gravadas no histórico, para que a frase real substitua
+/// o conteúdo local assim que a sincronização funcionar.
+enum FallbackPhrases {
+    private static let morning = [
+        "Todo dia é uma nova chance de recomeçar com mais clareza e gentileza consigo mesmo.",
+        "Pequenos passos consistentes constroem grandes mudanças.",
+        "A pressa esconde o essencial; respire e escolha o próximo passo.",
+        "Você não precisa ter todas as respostas para seguir em frente.",
+        "A constância transforma o que a motivação sozinha não sustenta.",
+        "Cuide da sua energia como cuida dos seus sonhos.",
+        "O que você faz hoje prepara o terreno do amanhã.",
+        "Nem todo avanço é visível, mas todo esforço honesto conta.",
+        "Faça o possível com o que tem; o possível de hoje já é suficiente.",
+        "A calma também é uma forma de coragem."
+    ]
+
+    private static let evening = [
+        "Desacelere: nem tudo precisa ser resolvido antes do fim do dia.",
+        "Revise o que funcionou hoje e deixe o resto descansar.",
+        "Você fez mais do que imagina, mesmo que ainda não veja o resultado.",
+        "A noite também é um convite para cuidar de quem você está se tornando.",
+        "Amanhã é uma página nova; hoje, apenas respire.",
+        "Reconhecer o próprio esforço também é uma forma de progresso.",
+        "Solte o que não depende de você e guarde energia para o que depende.",
+        "Um dia difícil não define a pessoa que você escolhe ser.",
+        "Gratidão não apaga os desafios, mas ilumina o que já foi conquistado.",
+        "Termine o dia com gentileza: você também merece descanso."
+    ]
+
+    static func phrase(for periodo: String, date: Date = Date()) -> Phrase {
+        let options = periodo == "tarde" ? evening : morning
+        let seed = "\(BrasiliaTime.todayKey(date))|\(periodo)"
+        let score = seed.unicodeScalars.reduce(0) { $0 + Int($1.value) }
+        let index = abs(score) % options.count
+
+        return Phrase(
+            remoteId: "local-\(BrasiliaTime.todayKey(date))-\(periodo)",
+            texto: options[index],
+            autor: "MTS Productions",
+            tipo: "local",
+            periodo: periodo,
+            receivedAt: date,
+            localDate: BrasiliaTime.todayKey(date),
+            notifiedAt: nil
+        )
+    }
+}
+
 struct SyncService {
     private let api = APIClient()
     private let store = PhraseStore.shared

@@ -21,7 +21,12 @@ struct MainView: View {
                     } else {
                         PhraseCard(
                             phrase: viewModel.latestPhrase,
-                            meta: viewModel.latestPhrase.map { BrasiliaTime.periodLabel($0.periodo) } ?? "",
+                            meta: viewModel.latestPhrase.map { phrase in
+                                let label = BrasiliaTime.periodLabel(phrase.periodo)
+                                return phrase.tipo == "local"
+                                    ? "\(label) • Conteúdo local"
+                                    : label
+                            } ?? "",
                             onAuthorTap: openAuthor
                         )
                         .padding(.top, 24)
