@@ -56,4 +56,21 @@ enum L10n {
     static let notificationsTestFailed = "Não foi possível agendar. Verifique as permissões do app nos Ajustes do iOS."
     static let openIOSSettings = "Abrir Ajustes do iOS"
     static let done = "Concluir"
+
+    static let settingsPrivacy = "Privacidade e suporte"
+    static let privacyPolicy = "Política de Privacidade"
+    static let support = "Suporte"
+    static let deviceID = "ID do dispositivo"
+    static let deviceIDDescription = "Identificador aleatório usado para entregar a frase e evitar repetições. Informe este ID ao solicitar a exclusão dos dados no servidor."
+    static let copyDeviceID = "Copiar ID"
+    static let copied = "Copiado"
+    static let version = "Versão"
+    static let source = "Fonte das frases"
+    static let sourceDescription = "As frases são citações de autores diversos, exibidas com atribuição. Fonte: pensador.com."
+}
+
+enum AppLinks {
+    static let privacy = URL(string: "https://shoez1.github.io/motivador/privacy.html")!
+    static let support = URL(string: "https://shoez1.github.io/motivador/support.html")!
+    static let pensador = URL(string: "https://www.pensador.com")!
 }

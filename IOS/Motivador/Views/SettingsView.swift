@@ -9,6 +9,7 @@ struct SettingsView: View {
     @AppStorage("show_refresh_button") private var showRefreshButton = false
     @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
     @State private var notificationTestMessage: String?
+    @State private var copiedDeviceID = false
 
     var body: some View {
         Form {
@@ -76,6 +77,62 @@ struct SettingsView: View {
             .listRowBackground(Theme.card)
 
             Section {
+                Text(L10n.deviceID)
+                    .foregroundColor(Theme.textPrimary)
+
+                Text(DeviceIdentity.id)
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundColor(Theme.textSecondary)
+                    .textSelection(.enabled)
+
+                Text(L10n.deviceIDDescription)
+                    .font(.footnote)
+                    .foregroundColor(Theme.textSecondary)
+
+                Button(copiedDeviceID ? L10n.copied : L10n.copyDeviceID) {
+                    UIPasteboard.general.string = DeviceIdentity.id
+                    copiedDeviceID = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                        copiedDeviceID = false
+                    }
+                }
+                .foregroundColor(Theme.accent)
+
+                Button(L10n.privacyPolicy) {
+                    openURL(AppLinks.privacy)
+                }
+                .foregroundColor(Theme.accent)
+
+                Button(L10n.support) {
+                    openURL(AppLinks.support)
+                }
+                .foregroundColor(Theme.accent)
+            } header: {
+                Text(L10n.settingsPrivacy)
+            }
+            .listRowBackground(Theme.card)
+
+            Section {
+                Text(L10n.sourceDescription)
+                    .font(.footnote)
+                    .foregroundColor(Theme.textSecondary)
+
+                Link("Pensador", destination: AppLinks.pensador)
+                    .foregroundColor(Theme.accent)
+            } header: {
+                Text(L10n.source)
+            }
+            .listRowBackground(Theme.card)
+
+            Section {
+                HStack {
+                    Text(L10n.version)
+                        .foregroundColor(Theme.textPrimary)
+                    Spacer()
+                    Text(appVersion)
+                        .foregroundColor(Theme.textSecondary)
+                }
+
                 Text(L10n.settingsAboutText)
                     .font(.body)
                     .foregroundColor(Theme.textPrimary)
@@ -119,6 +176,13 @@ struct SettingsView: View {
         default:
             return false
         }
+    }
+
+    private var appVersion: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "1.1"
+        let build = info?["CFBundleVersion"] as? String ?? "1"
+        return "\(version) (\(build))"
     }
 
     private func refreshNotificationState() async {
