@@ -39,7 +39,7 @@ final class MainViewModel: ObservableObject {
 
         _ = await NotificationScheduler.requestAuthorizationIfNeeded()
         await NotificationScheduler.scheduleDailyNotifications()
-        await sync(force: false, initiatedByUser: false)
+        await sync(force: false)
         BackgroundRefresh.schedule()
     }
 
@@ -47,16 +47,14 @@ final class MainViewModel: ObservableObject {
         guard hasStarted else { return }
         reloadFromCache()
         await NotificationScheduler.scheduleDailyNotifications()
-        await sync(force: false, initiatedByUser: false)
+        await sync(force: false)
         BackgroundRefresh.schedule()
     }
 
-    func sync(force: Bool, initiatedByUser: Bool) async {
+    func sync(force: Bool) async {
         guard !isSyncing else { return }
         isSyncing = true
         defer { isSyncing = false }
-
-        _ = initiatedByUser
 
         let report = await service.sync(force: force)
         reloadFromCache()

@@ -17,6 +17,19 @@ struct Phrase: Codable, Identifiable, Equatable {
     var displayAuthor: String {
         autor.trimmingCharacters(in: .whitespacesAndNewlines)
     }
+
+    var typeLabel: String {
+        switch tipo {
+        case "historica":
+            return "Clássica"
+        case "ia":
+            return "IA"
+        case "local":
+            return "Local"
+        default:
+            return tipo
+        }
+    }
 }
 
 struct PhraseDTO: Codable {

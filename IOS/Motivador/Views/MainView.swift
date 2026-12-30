@@ -22,10 +22,7 @@ struct MainView: View {
                         PhraseCard(
                             phrase: viewModel.latestPhrase,
                             meta: viewModel.latestPhrase.map { phrase in
-                                let label = BrasiliaTime.periodLabel(phrase.periodo)
-                                return phrase.tipo == "local"
-                                    ? "\(label) • Conteúdo local"
-                                    : label
+                                "\(BrasiliaTime.periodLabel(phrase.periodo)) • \(phrase.typeLabel)"
                             } ?? "",
                             onAuthorTap: openAuthor
                         )
@@ -65,7 +62,7 @@ struct MainView: View {
                 .padding(.bottom, 24)
             }
             .refreshable {
-                await viewModel.sync(force: true, initiatedByUser: true)
+                await viewModel.sync(force: true)
             }
         }
         .task {
@@ -126,7 +123,7 @@ struct MainView: View {
 
     private var syncButton: some View {
         Button {
-            Task { await viewModel.sync(force: true, initiatedByUser: true) }
+            Task { await viewModel.sync(force: true) }
         } label: {
             Text(viewModel.isSyncing ? L10n.syncing : L10n.syncNow)
                 .font(.system(size: 16, weight: .bold))
@@ -227,11 +224,15 @@ private struct HistoryRow: View {
         .shadow(color: .black.opacity(0.25), radius: 4, x: 0, y: 2)
     }
 
-    private var meta: String {
+    private static let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "pt_BR")
         formatter.dateFormat = "dd/MM HH:mm"
-        let when = formatter.string(from: phrase.receivedAt)
-        return "\(BrasiliaTime.periodLabel(phrase.periodo)) • \(phrase.tipo) • \(when)"
+        return formatter
+    }()
+
+    private var meta: String {
+        let when = Self.dateFormatter.string(from: phrase.receivedAt)
+        return "\(BrasiliaTime.periodLabel(phrase.periodo)) • \(phrase.typeLabel) • \(when)"
     }
 }
