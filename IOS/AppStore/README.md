@@ -59,6 +59,7 @@ No repositório `Shoez1/motivador` → **Settings → Secrets and variables → 
 | `ASC_KEY_ID` | Key ID da chave de API |
 | `ASC_ISSUER_ID` | Issuer ID da chave de API |
 | `ASC_PRIVATE_KEY` | Conteúdo do `.p8` em Base64 |
+| `MOTIVADOR_API_KEY` | Chave da API do Motivador (`x-api-key`), usada no build de release |
 
 Para gerar o Base64 no Windows:
 
@@ -88,7 +89,8 @@ Se falhar, baixe o artefato `xcodebuild-log` na aba **Actions**.
 1. Abra **Actions → iOS Release → Run workflow**.
 2. Informe a versão de marketing (ex.: `1.1`) e o build (ex.: `1`). Cada upload precisa de um build novo.
 3. O workflow:
-   - importa a chave de API;
+   - importa a chave de API do App Store Connect;
+   - injeta `MOTIVADOR_API_KEY` no Info.plist durante o archive;
    - arquiva com `xcodebuild`;
    - exporta o IPA com assinatura automática;
    - envia ao App Store Connect com `altool`;

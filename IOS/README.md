@@ -1,6 +1,6 @@
 # Motivador Diário — iOS
 
-Versão iOS (SwiftUI) do app Android **Motivador Diário**. O servidor existente é reaproveitado sem alterações.
+Versão iOS (SwiftUI) do app Android **Motivador Diário**, usando a mesma API e o mesmo servidor.
 
 ## Funcionalidades
 
@@ -8,7 +8,7 @@ Versão iOS (SwiftUI) do app Android **Motivador Diário**. O servidor existente
 - Histórico das frases recebidas no dia.
 - Sincronização automática ao abrir o app e ao voltar para o primeiro plano.
 - Busca em dois períodos, no horário de Brasília: **05:00 (manhã)** e **18:00 (tarde)**.
-- Cache local em JSON; sem internet, mostra as frases já salvas.
+- Cache local em JSON; sem internet, mostra as frases já salvas ou uma frase local de apoio quando ainda não há cache do período.
 - Notificações locais agendadas todos os dias às **05:00** e **18:00** (horário de Brasília), com lembrete para abrir a frase do período.
 - Botão manual "Sincronizar agora" opcional (Configurações).
 - Tema escuro idêntico ao Android.
@@ -101,7 +101,7 @@ powershell -ExecutionPolicy Bypass -File Tools\setup_device_relay.ps1 -Remove
 - `xtool-config/Info.plist`: versão do Info.plist usada pelo xtool (o xtool preenche automaticamente as chaves de execução).
 - `Motivador/Info.plist`: Info.plist completo usado pelo projeto Xcode.
 
-> A API key aparece nos dois Info.plist. Ao trocar a chave, atualize os dois arquivos.
+> A API key real não é commitada: `Motivador/Info.plist` usa o placeholder `$(MOTIVADOR_API_KEY)` e o valor vem de build setting/secret. O `xtool-config/Info.plist` é local e ignorado pelo git; mantenha a chave apenas nele para builds xtool.
 
 ## CI e App Store
 
@@ -125,12 +125,22 @@ Para instalar no aparelho, habilite o modo de desenvolvedor no iPhone e confie n
 
 Os valores ficam em `Motivador/Info.plist` (Xcode) e `xtool-config/Info.plist` (xtool):
 
-| Chave | Valor padrão |
+| Chave | Valor |
 |---|---|
-| `MOTIVADOR_BASE_URL` | `https://motivador.sysdev2.serv00.net/` |
-| `MOTIVADOR_API_KEY` | mesma chave usada pelo app Android |
+| `MOTIVADOR_BASE_URL` | `https://motivador.sysdev2.serv00.net/` (padrão no código) |
+| `MOTIVADOR_API_KEY` | mesma chave usada pelo app Android; obrigatória em runtime |
 
-O servidor não foi alterado. O app envia `x-api-key` e `x-device-id` como o Android.
+No Xcode, informe a chave sem editá-la no Info.plist versionado:
+
+```bash
+xcodebuild -project Motivador.xcodeproj -scheme Motivador \
+  MOTIVADOR_API_KEY=sua-chave build
+# ou no Xcode: target Motivador > Build Settings > User-Defined > MOTIVADOR_API_KEY
+```
+
+No CI de release, configure o secret `MOTIVADOR_API_KEY` no GitHub (junto com os secrets do App Store Connect). Sem a chave, o app abre mas o servidor recusa as requisições (`401`).
+
+O app envia `x-api-key` e `x-device-id` como o Android.
 
 ## Estrutura
 

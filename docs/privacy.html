@@ -51,10 +51,10 @@
 <body>
 <main>
   <h1>Política de Privacidade</h1>
-  <p class="updated">Motivador Diário · Última atualização: 10 de dezembro de 2026</p>
+  <p class="updated">Motivador Diário · Última atualização: 29 de dezembro de 2026</p>
 
   <div class="card">
-    <p><strong>Resumo:</strong> o Motivador Diário não pede cadastro, não exibe anúncios e não rastreia você entre apps ou sites. Para entregar a frase do dia, o app usa um identificador aleatório de dispositivo e envia apenas o período solicitado (manhã ou tarde) ao servidor.</p>
+    <p><strong>Resumo:</strong> o Motivador Diário não pede cadastro, não exibe anúncios e não rastreia você entre apps ou sites. Para entregar a frase do dia, o app usa um identificador de dispositivo e envia apenas o período solicitado (manhã ou tarde) ao servidor.</p>
   </div>
 
   <h2>1. Quem somos</h2>
@@ -62,7 +62,7 @@
 
   <h2>2. Dados tratados</h2>
   <ul>
-    <li><strong>Identificador aleatório do dispositivo:</strong> um UUID criado pelo próprio app e guardado no Keychain (com fallback local). Ele não é o IDFA/IDFV, não é o número de série e não identifica você pessoalmente.</li>
+    <li><strong>Identificador do dispositivo:</strong> no iOS, um UUID criado pelo próprio app e guardado no Keychain (com fallback local); no Android, o ANDROID_ID vinculado ao app ou, quando indisponível, um UUID gerado e guardado localmente. Ele não é o IDFA/IDFV, não é o número de série e não identifica você pessoalmente.</li>
     <li><strong>Período solicitado:</strong> “manhã” ou “tarde”, usado para escolher a frase correta do dia.</li>
     <li><strong>Histórico de frases entregues:</strong> o servidor registra quais frases já foram enviadas para aquele identificador, para evitar repetições.</li>
     <li><strong>Registros técnicos:</strong> endereço IP, data/hora e identificador do app podem aparecer em logs de acesso do servidor para segurança, diagnóstico e prevenção de abuso.</li>
@@ -85,18 +85,18 @@
   <ul>
     <li><strong>No servidor:</strong> os registros de identificador, frases entregues e histórico são apagados automaticamente após 90 dias.</li>
     <li><strong>No dispositivo:</strong> o identificador e o cache de frases ficam no aparelho até você desinstalar o app ou limpar os dados.</li>
-    <li><strong>Notificações:</strong> são agendadas localmente no iPhone; nenhum dado é enviado à Apple para esse agendamento.</li>
+    <li><strong>Notificações:</strong> são agendadas localmente no próprio aparelho (Android ou iPhone); nenhum dado é enviado à Apple ou ao Google para esse agendamento.</li>
   </ul>
 
   <h2>6. Seus direitos (LGPD)</h2>
-  <p>Você pode solicitar acesso, correção, exclusão, portabilidade ou informações sobre o tratamento dos seus dados. Como o identificador é aleatório e não está ligado a uma conta, podemos precisar que você informe o ID exibido na tela de Configurações do app para localizar os registros.</p>
+  <p>Você pode solicitar acesso, correção, exclusão, portabilidade ou informações sobre o tratamento dos seus dados. Como o identificador não está ligado a uma conta, podemos precisar que você informe o ID exibido na tela de Configurações do app para localizar os registros.</p>
   <p>Para exercer seus direitos, abra uma solicitação em <a href="https://github.com/Shoez1/motivador/issues">github.com/Shoez1/motivador/issues</a>. Você também pode apagar os dados locais desinstalando o app.</p>
 
   <h2>7. Crianças</h2>
   <p>O app não é direcionado a crianças menores de 13 anos e não coleta intencionalmente dados de crianças.</p>
 
   <h2>8. Segurança</h2>
-  <p>As chamadas ao servidor usam HTTPS. O identificador é aleatório e não contém informações pessoais. Nenhum sistema é totalmente imune a falhas; por isso, mantemos apenas os dados necessários e com prazo de retenção limitado.</p>
+  <p>As chamadas ao servidor usam HTTPS. O identificador não contém informações pessoais. Nenhum sistema é totalmente imune a falhas; por isso, mantemos apenas os dados necessários e com prazo de retenção limitado.</p>
 
   <h2>9. Alterações</h2>
   <p>Se esta política mudar, a nova versão será publicada nesta mesma página com a data de atualização.</p>
