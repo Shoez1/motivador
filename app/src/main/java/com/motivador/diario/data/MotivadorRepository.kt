@@ -70,20 +70,17 @@ class MotivadorRepository(private val context: Context) {
     }
 
     fun currentAvailablePeriods(): List<String> {
-        val hour = currentBrasiliaHour()
-        return when {
-            hour >= 18 -> listOf("manha", "tarde")
-            hour >= 5 -> listOf("manha")
-            else -> emptyList()
-        }
+        return ReleaseSchedule.availablePeriods(currentBrasiliaHour())
     }
 
+    fun currentPeriod(): String? {
+        return ReleaseSchedule.currentPeriod(currentBrasiliaHour())
+    }
+
+    fun todayDateKey(): String = todayKey()
+
     fun nextExpectedWindowLabel(): String {
-        return when (currentBrasiliaHour()) {
-            in 0..4 -> "Próxima frase prevista às 05:00 (horário de Brasília)."
-            in 5..17 -> "Próxima frase prevista às 18:00 (horário de Brasília)."
-            else -> "Novas frases a partir das 05:00 (horário de Brasília) de amanhã."
-        }
+        return ReleaseSchedule.nextWindowLabel(currentBrasiliaHour())
     }
 
     private fun currentBrasiliaHour(): Int {

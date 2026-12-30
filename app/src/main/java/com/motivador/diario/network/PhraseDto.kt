@@ -7,5 +7,6 @@ data class PhraseDto(
     val id: String,
     val texto: String,
     val autor: String,
-    val tipo: String
+    val tipo: String,
+    val periodo: String? = null
 )
