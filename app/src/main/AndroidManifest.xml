@@ -9,7 +9,7 @@
         android:name=".MotivadorApp"
         android:allowBackup="true"
         android:icon="@drawable/ic_launcher"
-        android:label="Motivador Diário"
+        android:label="@string/app_name"
         android:roundIcon="@drawable/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.MotivadorDiario">
@@ -34,9 +34,6 @@
             <intent-filter android:priority="1000">
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.PACKAGE_ADDED" />
-                <data android:scheme="package" />
             </intent-filter>
         </receiver>
 

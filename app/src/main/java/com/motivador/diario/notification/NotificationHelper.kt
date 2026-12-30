@@ -22,10 +22,10 @@ object NotificationHelper {
 
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Frases diárias",
+            context.getString(R.string.notification_channel_name),
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Frases motivacionais enviadas duas vezes ao dia: às 05:00 e às 18:00."
+            description = context.getString(R.string.notification_channel_description)
         }
 
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -81,7 +81,10 @@ object NotificationHelper {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .build()
 
-        manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification)
+        // ID estável por título: cada período substitui a própria notificação anterior
+        // em vez de acumular avisos antigos na bandeja.
+        val notificationId = title.hashCode() and 0x7fffffff
+        manager.notify(notificationId, notification)
         return true
     }
 }

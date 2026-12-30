@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Paint
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -15,17 +14,19 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.motivador.diario.R
+import com.motivador.diario.data.LocalFallbackPhrases
 import com.motivador.diario.data.MotivadorRepository
 import com.motivador.diario.data.PhraseEntity
+import com.motivador.diario.data.PhraseLabels
 import com.motivador.diario.databinding.ActivityMainBinding
 import com.motivador.diario.worker.FetchPhraseWorker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
-import java.net.URLEncoder
+import java.io.IOException
 
 class MainActivity : AppCompatActivity() {
 
@@ -38,7 +39,7 @@ class MainActivity : AppCompatActivity() {
     private val requestNotificationsPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ ->
-        // No-op: next sync will use latest permission state.
+        // No-op: a próxima sincronização usa o estado mais recente da permissão.
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,35 +63,22 @@ class MainActivity : AppCompatActivity() {
 
         ensureNotificationsPermission()
         updateRefreshButtonVisibility()
-        refreshFromCache()
-        syncAvailablePhrases(force = false, initiatedByUser = false)
     }
 
     override fun onResume() {
         super.onResume()
         updateRefreshButtonVisibility()
-        refreshFromCache()
         syncAvailablePhrases(force = false, initiatedByUser = false)
-    }
-
-    private fun refreshFromCache() {
-        lifecycleScope.launch {
-            val today = withContext(Dispatchers.IO) { repo.getTodayPhrases() }
-            renderTodayPhrases(today)
-
-            if (today.isEmpty()) {
-                setSyncStatus(repo.nextExpectedWindowLabel())
-            }
-        }
     }
 
     private fun syncAvailablePhrases(force: Boolean, initiatedByUser: Boolean) {
         syncJob?.cancel()
         syncJob = lifecycleScope.launch {
+            val cachedToday = withContext(Dispatchers.IO) { repo.getTodayPhrases() }
+            renderTodayPhrases(cachedToday)
+
             val availablePeriods = repo.currentAvailablePeriods()
             if (availablePeriods.isEmpty()) {
-                val today = withContext(Dispatchers.IO) { repo.getTodayPhrases() }
-                renderTodayPhrases(today)
                 setSyncStatus(repo.nextExpectedWindowLabel())
                 return@launch
             }
@@ -107,40 +95,41 @@ class MainActivity : AppCompatActivity() {
             try {
                 withContext(Dispatchers.IO) {
                     for (periodo in availablePeriods) {
-                        if (!force && repo.hasTodayPhrase(periodo)) {
-                            continue
-                        }
-
-                        attemptedRequests += 1
-
                         try {
+                            if (!force && repo.hasTodayPhrase(periodo)) {
+                                continue
+                            }
+
+                            attemptedRequests += 1
                             val result = repo.fetchAndCache(periodo)
                             if (result.inserted) {
                                 inserted += 1
                             }
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: HttpException) {
                             when {
                                 e.code() == 404 -> pendingRelease = true
-                                e.code() == 401 || e.code() == 403 -> {
-                                    hadAuthenticationFailure = true
-                                }
-                                e.code() >= 500 -> hadServerFailure = true
-                                else -> throw e
+                                e.code() == 401 || e.code() == 403 -> hadAuthenticationFailure = true
+                                else -> hadServerFailure = true
                             }
+                        } catch (e: IOException) {
+                            hadNetworkFailure = true
+                        } catch (e: Exception) {
+                            hadServerFailure = true
                         }
                     }
                 }
-            } catch (e: Exception) {
-                if (e is CancellationException) {
-                    throw e
-                }
-                hadNetworkFailure = true
             } finally {
                 setRefreshLoading(initiatedByUser, false)
             }
 
             val today = withContext(Dispatchers.IO) { repo.getTodayPhrases() }
             renderTodayPhrases(today)
+
+            val fallbackShown = today.isEmpty() &&
+                (hadNetworkFailure || hadServerFailure) &&
+                showFallbackPhrase()
 
             val statusMessage = when {
                 inserted > 0 -> getString(R.string.status_synced)
@@ -159,9 +148,20 @@ class MainActivity : AppCompatActivity() {
 
             setSyncStatus(
                 statusMessage,
-                isError = today.isEmpty() && (hadNetworkFailure || hadServerFailure || hadAuthenticationFailure)
+                isError = !fallbackShown && today.isEmpty() &&
+                    (hadNetworkFailure || hadServerFailure || hadAuthenticationFailure)
             )
         }
+    }
+
+    private fun showFallbackPhrase(): Boolean {
+        val periodo = repo.currentPeriod() ?: return false
+        val text = LocalFallbackPhrases.phrase(repo.todayDateKey(), periodo) ?: return false
+        val meta = "${FetchPhraseWorker.periodoLabel(this, periodo)} • ${PhraseLabels.tipoLabel("local")}"
+        renderMainPhrase(text, getString(R.string.local_fallback_author), meta)
+        binding.historyTitle.visibility = View.GONE
+        adapter.submitList(emptyList())
+        return true
     }
 
     private fun updateRefreshButtonVisibility() {
@@ -205,10 +205,12 @@ class MainActivity : AppCompatActivity() {
             val latestPhrase = today.maxByOrNull { it.receivedAt }
 
             if (latestPhrase != null) {
+                val meta = "${FetchPhraseWorker.periodoLabel(this, latestPhrase.periodo)} • " +
+                    PhraseLabels.tipoLabel(latestPhrase.tipo)
                 renderMainPhrase(
                     latestPhrase.texto,
                     latestPhrase.autor,
-                    FetchPhraseWorker.periodoLabel(latestPhrase.periodo)
+                    meta
                 )
 
                 val previousPhrases = today.filter { it.localId != latestPhrase.localId }
@@ -239,7 +241,7 @@ class MainActivity : AppCompatActivity() {
             binding.phraseAuthor.paintFlags =
                 binding.phraseAuthor.paintFlags or Paint.UNDERLINE_TEXT_FLAG
             binding.phraseAuthor.setOnClickListener {
-                openAuthorSearch(author)
+                openAuthorSearch(this, author)
             }
         } else {
             binding.phraseAuthor.text = ""
@@ -252,17 +254,5 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.phraseMeta.text = meta
-    }
-
-    private fun openAuthorSearch(author: String) {
-        try {
-            val q = URLEncoder.encode(author, "UTF-8")
-            val url = "https://www.google.com/search?q=$q"
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-            intent.addCategory(Intent.CATEGORY_BROWSABLE)
-            startActivity(intent)
-        } catch (_: Exception) {
-            // Keep main screen usable even if browser unavailable.
-        }
     }
 }

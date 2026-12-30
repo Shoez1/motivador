@@ -1,11 +1,12 @@
 package com.motivador.diario.worker
 
 import android.content.Context
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
-import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.PeriodicWorkRequest
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import java.util.Calendar
@@ -53,6 +54,7 @@ object DailyScheduler {
 
         return PeriodicWorkRequestBuilder<FetchPhraseWorker>(24, TimeUnit.HOURS)
             .setConstraints(constraints)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 5, TimeUnit.MINUTES)
             .setInitialDelay(initialDelayMs, TimeUnit.MILLISECONDS)
             .setInputData(workDataOf(FetchPhraseWorker.KEY_PERIODO to periodo))
             .build()

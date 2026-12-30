@@ -9,6 +9,7 @@
     <string name="btn_syncing">Sincronizando…</string>
     <string name="history_title">Mais cedo hoje</string>
     <string name="phrase_waiting">Aguardando frase de hoje…</string>
+    <string name="local_fallback_author">MTS Productions</string>
 
     <!-- Status messages -->
     <string name="status_synced">Frases do dia sincronizadas agora.</string>
@@ -23,12 +24,47 @@
     <string name="status_offline">Não foi possível conectar ao servidor.</string>
     <string name="status_pending_release">Aguardando a liberação da frase do período.</string>
 
+    <!-- Notificações -->
+    <string name="notification_channel_name">Frases diárias</string>
+    <string name="notification_channel_description">Frases motivacionais enviadas duas vezes ao dia: às 05:00 e às 18:00.</string>
+    <string name="notification_title_manha">Motivação da manhã (05:00)</string>
+    <string name="notification_title_tarde">Motivação da tarde (18:00)</string>
+    <string name="notification_title_default">Motivador Diário</string>
+    <string name="notification_test_title">Teste de notificação</string>
+    <string name="notification_test_text">Se você está vendo isto, as notificações do Motivador Diário estão funcionando.</string>
+
     <!-- Settings -->
     <string name="settings_title">Configurações</string>
     <string name="settings_section_preferences">Preferências</string>
     <string name="settings_switch_refresh">Mostrar botão "Sincronizar agora"</string>
     <string name="settings_switch_refresh_desc">Ative para exibir um botão de sincronização manual. Desative para usar apenas o modo automático.</string>
+
+    <string name="settings_section_notifications">Notificações</string>
+    <string name="settings_notifications_label">Notificações</string>
+    <string name="settings_notifications_allowed">Permitidas</string>
+    <string name="settings_notifications_denied">Desativadas</string>
+    <string name="settings_notifications_schedule">Todos os dias às 05:00 e às 18:00 (horário de Brasília).</string>
+    <string name="settings_notifications_description">As notificações são agendadas no próprio celular. Toque no aviso para abrir a frase do período.</string>
+    <string name="settings_notifications_test">Enviar notificação de teste</string>
+    <string name="settings_notifications_test_sent">Notificação de teste enviada.</string>
+    <string name="settings_notifications_test_failed">Não foi possível enviar. Verifique as permissões de notificação do app.</string>
+    <string name="settings_open_notifications">Abrir configurações de notificação</string>
+
+    <string name="settings_section_privacy">Privacidade e suporte</string>
+    <string name="settings_device_id">ID do dispositivo</string>
+    <string name="settings_device_id_description">Identificador usado para entregar a frase e evitar repetições. Informe este ID ao solicitar a exclusão dos dados no servidor.</string>
+    <string name="settings_copy_device_id">Copiar ID</string>
+    <string name="settings_copied">ID copiado.</string>
+    <string name="settings_privacy_policy">Política de Privacidade</string>
+    <string name="settings_support">Suporte</string>
+
+    <string name="settings_section_source">Fonte das frases</string>
+    <string name="settings_source_description">As frases são citações de autores diversos, exibidas com atribuição. Fonte: pensador.com.</string>
+    <string name="settings_pensador">Pensador</string>
+
     <string name="settings_section_about">Sobre</string>
+    <string name="settings_version">Versão</string>
+    <string name="settings_version_value">%1$s (%2$d)</string>
     <string name="settings_about_text">Motivador Diário foi criado com um propósito simples: trazer um raio de esperança e motivação para o seu dia, todos os dias.\n\nAcreditamos que pequenas palavras podem transformar grandes desafios em oportunidades de crescimento. Cada frase é selecionada para iluminar sua jornada matinal e trazer reflexão ao seu dia.\n\nQue estas mensagens possam ser o combustível para seus sonhos e a força para suas batalhas.</string>
     <string name="settings_signature">MTS Productions © 2026</string>
 </resources>
