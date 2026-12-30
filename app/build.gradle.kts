@@ -24,10 +24,18 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        val apiKey = localProperties.getProperty("MOTIVADOR_API_KEY")
-            ?: System.getenv("MOTIVADOR_API_KEY")
-            ?: "motv_7V1c9YpQmD3nK8sL2tX4aB6eR0uI5oZJ"
-        buildConfigField("String", "MOTIVADOR_API_KEY", "\"$apiKey\"")
+        val apiKey = (localProperties.getProperty("MOTIVADOR_API_KEY")
+            ?: System.getenv("MOTIVADOR_API_KEY"))
+            ?.trim()
+            .orEmpty()
+        if (apiKey.isEmpty()) {
+            throw GradleException(
+                "MOTIVADOR_API_KEY nao configurada. Defina em local.properties " +
+                    "ou na variavel de ambiente MOTIVADOR_API_KEY."
+            )
+        }
+        val escapedApiKey = apiKey.replace("\\", "\\\\").replace("\"", "\\\"")
+        buildConfigField("String", "MOTIVADOR_API_KEY", "\"$escapedApiKey\"")
     }
 
     buildTypes {

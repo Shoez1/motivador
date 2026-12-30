@@ -11,7 +11,8 @@ import retrofit2.converter.moshi.MoshiConverterFactory
 import java.util.concurrent.TimeUnit
 
 object NetworkModule {
-    private const val USER_AGENT = "MotivadorDiario/1.1 (Android)"
+    private val userAgent: String
+        get() = "MotivadorDiario/${BuildConfig.VERSION_NAME} (Android)"
 
     @Volatile
     private var apiInstance: MotivadorApi? = null
@@ -44,7 +45,7 @@ object NetworkModule {
                 val request = chain.request().newBuilder()
                     .header("x-api-key", ApiConfig.API_KEY)
                     .header("x-device-id", deviceId)
-                    .header("User-Agent", USER_AGENT)
+                    .header("User-Agent", userAgent)
                     .build()
                 chain.proceed(request)
             }

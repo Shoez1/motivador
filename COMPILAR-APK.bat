@@ -46,9 +46,24 @@ if errorlevel 1 (
     exit /b 1
 )
 
-REM Garantir local.properties com o SDK do DevKit e API Key
+REM Garantir local.properties com o SDK do DevKit e API Key (sem chave embutida no script)
+set "MOTIVADOR_KEY="
+if exist "%~dp0local.properties" (
+    for /f "usebackq tokens=1,* delims==" %%A in ("%~dp0local.properties") do (
+        if /i "%%A"=="MOTIVADOR_API_KEY" set "MOTIVADOR_KEY=%%B"
+    )
+)
+if defined MOTIVADOR_API_KEY set "MOTIVADOR_KEY=%MOTIVADOR_API_KEY%"
 > "%~dp0local.properties" echo sdk.dir=%SDK_DIR_FORWARD%
->> "%~dp0local.properties" echo MOTIVADOR_API_KEY=motv_7V1c9YpQmD3nK8sL2tX4aB6eR0uI5oZJ
+if defined MOTIVADOR_KEY >> "%~dp0local.properties" echo MOTIVADOR_API_KEY=!MOTIVADOR_KEY!
+if not defined MOTIVADOR_KEY (
+    echo.
+    echo [ERRO] MOTIVADOR_API_KEY nao definida.
+    echo Defina a variavel de ambiente MOTIVADOR_API_KEY ou mantenha a chave em local.properties.
+    echo.
+    pause
+    exit /b 1
+)
 
 REM Verificar se gradlew.bat existe
 if not exist "gradlew.bat" (
