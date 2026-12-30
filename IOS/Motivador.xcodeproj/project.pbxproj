@@ -340,6 +340,7 @@
 				INFOPLIST_FILE = Motivador/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MARKETING_VERSION = 1.1;
+				MOTIVADOR_API_KEY = "";
 				PRODUCT_BUNDLE_IDENTIFIER = com.mtsproduction.motivador;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -360,6 +361,7 @@
 				INFOPLIST_FILE = Motivador/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MARKETING_VERSION = 1.1;
+				MOTIVADOR_API_KEY = "";
 				PRODUCT_BUNDLE_IDENTIFIER = com.mtsproduction.motivador;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

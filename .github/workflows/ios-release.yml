@@ -33,6 +33,7 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      MOTIVADOR_API_KEY: ${{ secrets.MOTIVADOR_API_KEY }}
       MARKETING_VERSION: ${{ inputs.marketing_version }}
       BUILD_NUMBER: ${{ inputs.build_number }}
 
@@ -47,7 +48,7 @@ jobs:
 
       - name: Validate secrets
         run: |
-          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY; do
+          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY MOTIVADOR_API_KEY; do
             if [ -z "${!name}" ]; then
               echo "::error::GitHub secret $name is missing."
               exit 1
@@ -77,6 +78,7 @@ jobs:
             -destination "generic/platform=iOS" \
             -archivePath "$RUNNER_TEMP/Motivador.xcarchive" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            MOTIVADOR_API_KEY="$MOTIVADOR_API_KEY" \
             MARKETING_VERSION="$MARKETING_VERSION" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             -allowProvisioningUpdates \

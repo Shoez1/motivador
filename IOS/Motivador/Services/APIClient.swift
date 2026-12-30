@@ -2,9 +2,12 @@ import Foundation
 
 enum AppConfig {
     static let fallbackBaseURL = "https://motivador.sysdev2.serv00.net/"
-    static let fallbackAPIKey = "motv_7V1c9YpQmD3nK8sL2tX4aB6eR0uI5oZJ"
-    static let userAgent = "MotivadorDiario/1.1 (iOS)"
     static let timeout: TimeInterval = 30
+
+    static var userAgent: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        return "MotivadorDiario/\(version ?? "1.1") (iOS)"
+    }
 
     static var baseURL: URL {
         let raw = Bundle.main.object(forInfoDictionaryKey: "MOTIVADOR_BASE_URL") as? String
@@ -14,8 +17,7 @@ enum AppConfig {
 
     static var apiKey: String {
         let raw = Bundle.main.object(forInfoDictionaryKey: "MOTIVADOR_API_KEY") as? String
-        let value = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return value.isEmpty ? fallbackAPIKey : value
+        return raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 }
 
