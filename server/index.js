@@ -5,12 +5,11 @@ const http = require('http');
 const https = require('https');
 const path = require('path');
 const express = require('express');
-const { createHash } = require('crypto');
+const { createHash, timingSafeEqual } = require('crypto');
 const { open } = require('sqlite');
 const sqlite3 = require('sqlite3');
 
 const PORT = Number(process.env.PORT ?? 8080);
-const API_KEY = process.env.API_KEY ?? 'motv_7V1c9YpQmD3nK8sL2tX4aB6eR0uI5oZJ';
 const SQLITE_PATH = process.env.SQLITE_PATH ?? './data/motivador.sqlite';
 const RESEARCH_TIMEOUT_MS = Number(process.env.RESEARCH_TIMEOUT_MS ?? 12000);
 const PENSADOR_BASE_URL = trimTrailingSlash(
@@ -22,7 +21,7 @@ const PENSADOR_MIN_QUOTES = Number(process.env.PENSADOR_MIN_QUOTES ?? 45);
 const PENSADOR_MAX_EMPTY_ATTEMPTS = Number(process.env.PENSADOR_MAX_EMPTY_ATTEMPTS ?? 3);
 const USER_AGENT =
   process.env.RESEARCH_USER_AGENT ??
-  'Mozilla/5.0 (compatible; MotivadorDiario/1.7; +https://motivador.sysdev2.serv00.net)';
+  'Mozilla/5.0 (compatible; MotivadorDiario/1.8; +https://motivador.sysdev2.serv00.net)';
 
 const PENSADOR_DEFAULT_PATHS = {
   manha: [
@@ -86,7 +85,12 @@ const HTML_ENTITY_MAP = {
 
 const app = express();
 let db;
+let httpServer = null;
+let shuttingDown = false;
 const quotePoolRefreshes = new Map();
+const deviceAssignmentLocks = new Map();
+const dbWriteLocks = new Map();
+const scheduledTimers = new Set();
 
 app.use(express.json());
 
@@ -97,6 +101,39 @@ class QuoteSourceUnavailableError extends Error {
   }
 }
 
+function configuredApiKey() {
+  return String(process.env.API_KEY ?? '').trim();
+}
+
+function apiKeysMatch(provided, expected) {
+  if (!provided || !expected) {
+    return false;
+  }
+  const providedHash = createHash('sha256').update(provided).digest();
+  const expectedHash = createHash('sha256').update(expected).digest();
+  return timingSafeEqual(providedHash, expectedHash);
+}
+
+async function withKeyedLock(locks, key, task) {
+  const previous = locks.get(key) ?? Promise.resolve();
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const queued = previous.then(() => gate);
+  locks.set(key, queued);
+  await previous;
+
+  try {
+    return await task();
+  } finally {
+    release();
+    if (locks.get(key) === queued) {
+      locks.delete(key);
+    }
+  }
+}
+
 function scheduleDailyPhrases() {
   console.log('Scheduling Pensador quote refresh (America/Sao_Paulo)...');
   schedulePhraseGeneration('manha', 5, 0);
@@ -104,30 +141,29 @@ function scheduleDailyPhrases() {
 }
 
 function schedulePhraseGeneration(periodo, hour, minute) {
-  const now = new Date();
-  const brasiliaTime = new Date(
-    now.toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' })
-  );
-
-  const next = new Date(brasiliaTime);
-  next.setHours(hour, minute, 0, 0);
-
-  if (next <= brasiliaTime) {
-    next.setDate(next.getDate() + 1);
-  }
-
-  const delayMs = next - brasiliaTime;
+  const delayMs = msUntilNextBrasiliaTime(hour, minute);
+  const nextRun = new Date(Date.now() + delayMs);
 
   console.log(
-    `Next ${periodo} quote refresh scheduled for ${next.toLocaleString('pt-BR', {
+    `Next ${periodo} quote refresh scheduled for ${nextRun.toLocaleString('pt-BR', {
       timeZone: 'America/Sao_Paulo'
     })}`
   );
 
-  setTimeout(() => {
-    generateDailyPhrase(periodo);
+  const timer = setTimeout(() => {
+    scheduledTimers.delete(timer);
+    refreshQuotePoolForPeriod(periodo);
     schedulePhraseGeneration(periodo, hour, minute);
   }, delayMs);
+  scheduledTimers.add(timer);
+}
+
+function msUntilNextBrasiliaTime(hour, minute, now = new Date()) {
+  const info = currentBrasiliaDateInfo(now);
+  const currentSeconds = info.hour * 3600 + info.minute * 60 + info.second;
+  const targetSeconds = hour * 3600 + minute * 60;
+  const dayOffset = targetSeconds > currentSeconds ? 0 : 1;
+  return (dayOffset * 86400 + targetSeconds - currentSeconds) * 1000 - now.getMilliseconds();
 }
 
 async function ensureTodayPhrasesReady() {
@@ -137,52 +173,29 @@ async function ensureTodayPhrasesReady() {
     const localDb = await getDb();
 
     if (hour >= 5) {
-      await ensureGlobalPhrase(localDb, 'manha');
+      await warmQuotePool(localDb, 'manha');
     }
 
     if (hour >= 18) {
-      await ensureGlobalPhrase(localDb, 'tarde');
+      await warmQuotePool(localDb, 'tarde');
     }
   } catch (error) {
-    console.error('Error ensuring daily Pensador quotes on startup:', error);
+    console.error('Error warming Pensador quotes on startup:', error);
   }
 }
 
-async function generateDailyPhrase(periodo) {
+async function refreshQuotePoolForPeriod(periodo) {
   try {
     const localDb = await getDb();
-    const phrase = await ensureGlobalPhrase(localDb, periodo);
-
-    if (phrase) {
-      console.log(`Daily Pensador quote for ${periodo}: "${phrase.texto.substring(0, 50)}..."`);
-    }
+    const quotes = await warmQuotePool(localDb, periodo);
+    console.log(`Pensador quote pool for ${periodo} ready with ${quotes.length} quotes.`);
   } catch (error) {
-    console.error(`Error caching ${periodo} Pensador quote:`, error);
+    console.error(`Error refreshing ${periodo} Pensador quote pool:`, error);
   }
 }
 
-async function ensureGlobalPhrase(localDb, periodo) {
-  const existing = await localDb.get(
-    `SELECT dp.phrase_id as id, dp.texto, dp.autor, dp.tipo, dp.periodo
-     FROM daily_phrases dp
-     JOIN phrases p ON p.id = dp.phrase_id
-     WHERE dp.date = DATE('now','-3 hours') AND dp.periodo = ?
-       AND p.id LIKE 'quote-%'
-     LIMIT 1`,
-    [periodo]
-  );
-
-  if (existing) {
-    return existing;
-  }
-
-  const phrase = await createUniqueRealQuotePhrase(localDb, `global-${periodo}`, periodo);
-  await localDb.run(
-    `INSERT OR REPLACE INTO daily_phrases (date, periodo, phrase_id, texto, autor, tipo, created_at)
-     VALUES (DATE('now','-3 hours'), ?, ?, ?, ?, ?, ?)`,
-    [periodo, phrase.id, phrase.texto, phrase.autor, phrase.tipo, Date.now()]
-  );
-  return phrase;
+function warmQuotePool(localDb, periodo) {
+  return getQuotePool(localDb, periodo, currentBrasiliaDateInfo());
 }
 
 async function getDb() {
@@ -194,9 +207,10 @@ async function getDb() {
 
 function requireAppRequest(req, res, next) {
   const apiKey = String(req.header('x-api-key') ?? '').trim();
+  const expectedApiKey = configuredApiKey();
   const deviceId = String(req.header('x-device-id') ?? '').trim();
 
-  if (apiKey !== API_KEY) {
+  if (!apiKeysMatch(apiKey, expectedApiKey)) {
     return res.status(401).json({ error: 'unauthorized' });
   }
   if (deviceId.length < 6 || deviceId.length > 128) {
@@ -221,6 +235,8 @@ function currentBrasiliaDateInfo(now = new Date()) {
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
     hourCycle: 'h23',
     hour12: false
   })
@@ -235,9 +251,10 @@ function currentBrasiliaDateInfo(now = new Date()) {
     month: parts.month,
     day: parts.day,
     hour: Number(parts.hour),
+    minute: Number(parts.minute),
+    second: Number(parts.second),
     dateKey: `${parts.year}-${parts.month}-${parts.day}`,
-    brDate: `${parts.day}/${parts.month}/${parts.year}`,
-    dayMonthLabel: `${Number(parts.day)} de ${monthNamePt(parts.month)}`
+    brDate: `${parts.day}/${parts.month}/${parts.year}`
   };
 }
 
@@ -265,23 +282,34 @@ async function getDeviceDailyPhrase(localDb, deviceId, periodo) {
 }
 
 async function assignDeviceDailyPhrase(localDb, deviceId, periodo) {
-  const existing = await getDeviceDailyPhrase(localDb, deviceId, periodo);
-  if (existing) {
-    return existing;
-  }
+  return withKeyedLock(deviceAssignmentLocks, `${deviceId}|${periodo}`, async () => {
+    const existing = await getDeviceDailyPhrase(localDb, deviceId, periodo);
+    if (existing) {
+      return existing;
+    }
 
-  const phrase = await createUniqueRealQuotePhrase(localDb, deviceId, periodo);
-  const assignedAt = Date.now();
+    const phrase = await createUniqueRealQuotePhrase(localDb, deviceId, periodo);
+    const assignedAt = Date.now();
 
-  await localDb.run(
-    `INSERT OR REPLACE INTO device_daily_phrases (device_id, date, periodo, phrase_id, created_at)
-     VALUES (?, DATE('now','-3 hours'), ?, ?, ?)`,
-    [deviceId, periodo, phrase.id, assignedAt]
-  );
-  await markPhraseSent(localDb, deviceId, phrase.id, periodo, assignedAt);
-  await rememberDeviceText(localDb, deviceId, phrase.texto, assignedAt);
+    await withKeyedLock(dbWriteLocks, 'write', async () => {
+      await localDb.exec('BEGIN IMMEDIATE');
+      try {
+        await localDb.run(
+          `INSERT OR REPLACE INTO device_daily_phrases (device_id, date, periodo, phrase_id, created_at)
+           VALUES (?, DATE('now','-3 hours'), ?, ?, ?)`,
+          [deviceId, periodo, phrase.id, assignedAt]
+        );
+        await markPhraseSent(localDb, deviceId, phrase.id, periodo, assignedAt);
+        await rememberDeviceText(localDb, deviceId, phrase.texto, assignedAt);
+        await localDb.exec('COMMIT');
+      } catch (error) {
+        await localDb.exec('ROLLBACK').catch(() => {});
+        throw error;
+      }
+    });
 
-  return phrase;
+    return phrase;
+  });
 }
 
 async function markPhraseSent(localDb, deviceId, phraseId, periodo, sentAt) {
@@ -348,10 +376,16 @@ async function getQuotePool(localDb, periodo, dateInfo) {
   if (!refresh) {
     refresh = buildPensadorQuotePool(periodo)
       .then(async (freshQuotes) => {
-        await localDb.run(
-          `INSERT OR REPLACE INTO quote_cache (cache_key, payload, created_at)
-           VALUES (?, ?, ?)`,
-          [cacheKey, JSON.stringify({ dateKey: dateInfo.dateKey, quotes: freshQuotes }), now]
+        await withKeyedLock(dbWriteLocks, 'write', () =>
+          localDb.run(
+            `INSERT OR REPLACE INTO quote_cache (cache_key, payload, created_at)
+             VALUES (?, ?, ?)`,
+            [
+              cacheKey,
+              JSON.stringify({ dateKey: dateInfo.dateKey, quotes: freshQuotes }),
+              Date.now()
+            ]
+          )
         );
         return freshQuotes;
       })
@@ -512,13 +546,21 @@ function fetchPensadorPage(url, redirectCount = 0) {
 }
 
 function extractPensadorQuotes(html, sourceUrl) {
-  const quotes = [];
   const quoteRegex = /<p\b[^>]*class=["'][^"']*\bfrase\b[^"']*["'][^>]*>([\s\S]*?)<\/p>/gi;
+  const matches = [];
   let match;
 
   while ((match = quoteRegex.exec(html)) !== null) {
-    const text = normalizeQuoteText(match[1]);
-    const author = extractPensadorAuthor(html.slice(match.index, match.index + 3500));
+    matches.push({ textHtml: match[1], index: match.index });
+  }
+
+  const quotes = [];
+  for (let index = 0; index < matches.length; index += 1) {
+    const current = matches[index];
+    const nextIndex = matches[index + 1]?.index ?? Math.min(html.length, current.index + 3500);
+    const cardHtml = html.slice(current.index, nextIndex);
+    const text = normalizeQuoteText(current.textHtml);
+    const author = extractPensadorAuthor(cardHtml);
 
     if (isValidQuote(text, author)) {
       quotes.push({ text, author: cleanAuthorName(author), sourceUrl });
@@ -618,10 +660,12 @@ function uniqueQuotes(quotes) {
 }
 
 async function storePhrase(localDb, phrase) {
-  await localDb.run(
-    `INSERT OR IGNORE INTO phrases (id, texto, autor, tipo, periodo, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [phrase.id, phrase.texto, phrase.autor, phrase.tipo, phrase.periodo, Date.now()]
+  await withKeyedLock(dbWriteLocks, 'write', () =>
+    localDb.run(
+      `INSERT OR IGNORE INTO phrases (id, texto, autor, tipo, periodo, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [phrase.id, phrase.texto, phrase.autor, phrase.tipo, phrase.periodo, Date.now()]
+    )
   );
 }
 
@@ -672,18 +716,6 @@ async function initDb() {
       created_at INTEGER NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS daily_phrases (
-      date TEXT NOT NULL,
-      periodo TEXT NOT NULL CHECK(periodo IN ('manha','tarde')),
-      phrase_id TEXT NOT NULL,
-      texto TEXT NOT NULL,
-      autor TEXT NOT NULL,
-      tipo TEXT NOT NULL,
-      created_at INTEGER NOT NULL,
-      PRIMARY KEY(date, periodo),
-      FOREIGN KEY(phrase_id) REFERENCES phrases(id)
-    );
-
     CREATE TABLE IF NOT EXISTS sent (
       device_id TEXT NOT NULL,
       phrase_id TEXT NOT NULL,
@@ -719,7 +751,6 @@ async function initDb() {
     CREATE INDEX IF NOT EXISTS idx_sent_device_periodo ON sent(device_id, periodo);
     CREATE INDEX IF NOT EXISTS idx_phrases_periodo ON phrases(periodo);
     CREATE INDEX IF NOT EXISTS idx_phrases_text_periodo ON phrases(texto, periodo);
-    CREATE INDEX IF NOT EXISTS idx_daily_phrases_date ON daily_phrases(date);
     CREATE INDEX IF NOT EXISTS idx_device_daily_phrases_date ON device_daily_phrases(date, periodo);
     CREATE INDEX IF NOT EXISTS idx_device_text_history_device ON device_text_history(device_id);
     CREATE INDEX IF NOT EXISTS idx_quote_cache_created_at ON quote_cache(created_at);
@@ -817,7 +848,6 @@ async function purgeOldServerData(localDb) {
     await localDb.run('DELETE FROM sent WHERE sent_at < ?', [ninetyDaysAgoMs]);
     await localDb.run('DELETE FROM device_text_history WHERE first_sent_at < ?', [ninetyDaysAgoMs]);
     await localDb.run('DELETE FROM device_daily_phrases WHERE created_at < ?', [ninetyDaysAgoMs]);
-    await localDb.run('DELETE FROM daily_phrases WHERE created_at < ?', [ninetyDaysAgoMs]);
     await localDb.run('DELETE FROM phrases WHERE created_at < ?', [ninetyDaysAgoMs]);
     await localDb.run('DELETE FROM quote_cache WHERE created_at < ?', [ninetyDaysAgoMs]);
     console.log('Old server data (> 90 days) purged successfully.');
@@ -826,15 +856,59 @@ async function purgeOldServerData(localDb) {
   }
 }
 
+async function shutdown(signal) {
+  if (shuttingDown) {
+    return;
+  }
+  shuttingDown = true;
+
+  if (signal) {
+    console.log(`Shutting down motivador-server (${signal})...`);
+  }
+
+  for (const timer of scheduledTimers) {
+    clearTimeout(timer);
+  }
+  scheduledTimers.clear();
+
+  if (httpServer) {
+    const serverToClose = httpServer;
+    httpServer = null;
+    await new Promise((resolve) => serverToClose.close(() => resolve()));
+  }
+
+  if (db) {
+    const dbToClose = db;
+    db = null;
+    await dbToClose.close().catch(() => {});
+  }
+}
+
 async function start() {
+  if (!configuredApiKey()) {
+    throw new Error('API_KEY environment variable is required');
+  }
+
   db = await initDb();
   await purgeOldServerData(db);
 
-  app.listen(PORT, () => {
-    console.log(`motivador-server listening on http://localhost:${PORT}`);
-    scheduleDailyPhrases();
-    ensureTodayPhrasesReady();
+  httpServer = await new Promise((resolve, reject) => {
+    const server = app.listen(PORT, () => resolve(server));
+    server.once('error', reject);
   });
+
+  console.log(`motivador-server listening on http://localhost:${PORT}`);
+  scheduleDailyPhrases();
+  ensureTodayPhrasesReady();
+
+  process.once('SIGINT', () => {
+    shutdown('SIGINT').finally(() => process.exit(0));
+  });
+  process.once('SIGTERM', () => {
+    shutdown('SIGTERM').finally(() => process.exit(0));
+  });
+
+  return httpServer;
 }
 
 function clampSentence(text) {
@@ -906,28 +980,32 @@ function hash(value) {
   return createHash('sha256').update(String(value)).digest('hex');
 }
 
-function monthNamePt(month) {
-  return [
-    'janeiro',
-    'fevereiro',
-    'marco',
-    'abril',
-    'maio',
-    'junho',
-    'julho',
-    'agosto',
-    'setembro',
-    'outubro',
-    'novembro',
-    'dezembro'
-  ][Number(month) - 1];
-}
-
 function trimTrailingSlash(value) {
   return String(value || '').replace(/\/+$/, '');
 }
 
-start().catch((error) => {
-  console.error('Error starting motivador-server:', error);
-  process.exit(1);
-});
+module.exports = {
+  app,
+  start,
+  shutdown,
+  getDb,
+  initDb,
+  assignDeviceDailyPhrase,
+  normalizePeriodo,
+  currentBrasiliaDateInfo,
+  msUntilNextBrasiliaTime,
+  extractPensadorQuotes,
+  isValidQuote,
+  uniqueQuotes,
+  clampSentence,
+  decodeHtmlEntities,
+  textFingerprint,
+  storePhrase
+};
+
+if (require.main === module) {
+  start().catch((error) => {
+    console.error('Error starting motivador-server:', error);
+    process.exit(1);
+  });
+}
